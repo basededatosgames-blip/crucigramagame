@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crucigrama de Emprendimiento</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tone.js (V1) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    
+    <!-- Google Fonts (V1) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;900&family=Roboto+Slab:wght@400;700&family=Newsreader:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+
+    <!-- Estilos completos de V1 (Periódico) -->
+    <style>
+        /* --- ESTILOS DE CARGA --- */
+        #loading-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background-color: var(--paper-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.5s ease-out;
+            background-image: url('data:image/svg+xml,%3Csvg width="6" height="6" viewBox="0 0 6 6" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="%23d0d0d0" fill-opacity="0.5" fill-rule="evenodd"%3E%3Cpath d="M0 0h3v3H0V0zm3 3h3v3H3V3z"/%3E%3C/g%3E%3C/svg%3E');
+            background-blend-mode: multiply; 
+        }
+        #loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 6px solid var(--light-ink-color);
+            border-top-color: var(--ink-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        .loading-text {
+            margin-top: 1.5rem;
+            font-family: 'Merriweather', serif;
+            font-weight: 900;
+            font-size: 1.5rem;
+            color: var(--ink-color);
+            text-transform: uppercase;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        /* --- FIN ESTILOS DE CARGA --- */
+
+        /* Estilos personalizados para el tema de periódico (V1) */
+        :root {
+            --paper-color: #e8e8e8;
+            --ink-color: #111111;
+            --light-ink-color: #444444;
+            --highlight-color: #ffffe0;
+            --correct-color-bg: #d8ead8;
+            --correct-color-text: #214f21;
+            --incorrect-color-bg: #e3d4d4;
+            --incorrect-color-text: #5c0000;
+            --revealed-color-bg: #dcfce7;
+            --revealed-color-text: #166534;
+            --transition-duration: 400ms;
+            --fall-duration: 400ms;
+        }
+
+        /* EFECTO REVISAR */
+        @keyframes button-stamp-press {
+            0% { transform: translate(3px, 3px) scale(1); }
+            40% { transform: translate(1px, 1px) scale(1.1); box-shadow: 1px 1px 0px var(--ink-color); }
+            100% { transform: translate(3px, 3px) scale(1); box-shadow: 3px 3px 0px var(--ink-color); }
+        }
+        .btn-stamp-active {
+            animation: button-stamp-press 0.3s ease-out both;
+        }
+
+
+        /* EFECTO "GIRAR BOTÓN" (REINICIAR) */
+        @keyframes button-restart-spin {
+            0% { transform: translate(3px, 3px) rotate(0deg); }
+            100% { transform: translate(3px, 3px) rotate(360deg); }
+        }
+        .btn-restart-active {
+            animation: button-restart-spin 0.4s cubic-bezier(.36,.07,.19,.97) both;
+            opacity: 0.7;
+            box-shadow: 0px 0px 0px var(--ink-color);
+        }
+
+
+        @keyframes letter-pop {
+            0% { transform: scale(0.5) translateY(5px); opacity: 0; }
+            80% { transform: scale(1.1) translateY(-1px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        @keyframes ink-stamp-correct {
+            0% { transform: scale(1); }
+            30% { transform: scale(0.9); background-color: var(--highlight-color); }
+            60% { transform: scale(1.1); background-color: var(--correct-color-bg); box-shadow: 0 0 10px var(--correct-color-text); }
+            100% { transform: scale(1); background-color: var(--correct-color-bg); box-shadow: none; }
+        }
+        .ink-stamp-animation {
+            animation: ink-stamp-correct 0.6s ease-out forwards;
+        }
+        @keyframes type-in {
+            0% { 
+                opacity: 0; 
+                transform: translateY(5px) scale(0.8);
+            }
+            100% { 
+                opacity: 1; 
+                transform: translateY(0) scale(1);
+            }
+        }
+        .cell.revealed-animated {
+            animation: type-in 0.3s ease-out forwards;
+            opacity: 0;
+        }
+
+        /* EFECTO "DISOLVER" (RESTAURADO) */
+        @keyframes dissolve-out {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+                filter: blur(0px);
+            }
+            100% {
+                transform: scale(0.95);
+                opacity: 0;
+                filter: blur(8px);
+            }
+        }
+        .dissolve-out {
+            transform-origin: center center;
+            animation: dissolve-out 0.4s cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards;
+        }
+        @keyframes dissolve-in {
+            0% {
+                transform: scale(0.95);
+                opacity: 0;
+                filter: blur(8px);
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+                filter: blur(0px);
+            }
+        }
+        .dissolve-in {
+            transform-origin: center center;
+            animation: dissolve-in 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+        
+        
+        /* --- ESTILOS BASE (V1) --- */
+
+        body {
+            font-family: 'Roboto Slab', serif;
+            background-color: var(--paper-color); 
+            color: var(--ink-color);
+            touch-action: manipulation; 
+            overflow-x: hidden;
+            overflow-y: auto;
+            background-image: url('data:image/svg+xml,%3Csvg width="6" height="6" viewBox="0 0 6 6" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="%23d0d0d0" fill-opacity="0.5" fill-rule="evenodd"%3E%3Cpath d="M0 0h3v3H0V0zm3 3h3v3H3V3z"/%3E%3C/g%3E%3C/svg%3E');
+            background-blend-mode: multiply; 
+            transform-style: preserve-3d;
+            perspective: 1000px;
+        }
+
+        /* Transiciones de Pantalla (V1) */
+        @keyframes fall-out {
+            0% { transform: translateY(0) rotateX(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotateX(30deg); opacity: 0; }
+        }
+        @keyframes rise-in {
+            0% { transform: translateY(-100vh) rotateX(-30deg); opacity: 0; }
+            100% { transform: translateY(0) rotateX(0deg); opacity: 1; }
+        }
+        
+        .screen {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 20;
+            transition: opacity var(--transition-duration), transform var(--transition-duration);
+            animation-duration: var(--fall-duration);
+            animation-timing-function: ease-in-out;
+            transform-origin: top center;
+            display: flex; 
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            overflow: auto;
+            padding: 1rem;
+        }
+        /* Esta es la pantalla de juego principal - no es fixed */
+        main.screen {
+             position: relative;
+             height: auto;
+             min-height: 100vh;
+             z-index: 25; /* Encima del registro */
+        }
+        
+        .screen.fall-out { animation-name: fall-out; }
+        .screen.rise-in { animation-name: rise-in; }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            background: radial-gradient(circle, transparent 75%, rgba(0,0,0,0.5)); 
+            pointer-events: none;
+        }
+        
+        /* Fondo de Texto de Periódico */
+        #newspaper-background {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            overflow: hidden;
+            pointer-events: none;
+            user-select: none;
+            filter: grayscale(100%); 
+        }
+
+        /* NUEVO: Canvas para partículas */
+        /* Aseguramos que ocupe todo el espacio de la pantalla de juego */
+        #particle-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1; /* Debajo del contenido del juego (z-index: 25) */
+            opacity: 0.8; 
+            pointer-events: none;
+        }
+
+        /* Animaciones para los fondos de texto */
+        @keyframes vertical-pan-slow {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-50%); }
+        }
+        @keyframes vertical-pan-slow-reverse {
+            0% { transform: translateY(-50%); }
+            100% { transform: translateY(0); }
+        }
+        @keyframes vertical-pan-fast {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-50%); }
+        }
+
+        #bg-text-layer-1 {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 200%;
+            font-family: 'Newsreader', serif;
+            font-size: clamp(10px, 1.5vw, 14px);
+            line-height: 1.5;
+            column-count: 10; 
+            column-gap: 2rem;
+            opacity: 0.15; 
+            animation: vertical-pan-slow 90s linear infinite;
+        }
+        #bg-text-layer-1 .text-content { height: 50%; display: block; }
+
+        #bg-text-layer-2 {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 200%;
+            font-family: 'Roboto Slab', serif; 
+            font-size: clamp(8px, 1.2vw, 12px);
+            line-height: 1.4;
+            column-count: 12; 
+            column-gap: 1.5rem;
+            opacity: 0.08; 
+            animation: vertical-pan-slow-reverse 75s linear infinite;
+        }
+        #bg-text-layer-2 .text-content { height: 50%; display: block; }
+        
+        #bg-text-layer-3 {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 200%;
+            font-family: 'Merriweather', serif; 
+            font-size: clamp(12px, 2vw, 18px);
+            line-height: 1.6;
+            column-count: 8; 
+            column-gap: 2.5rem;
+            opacity: 0.05; 
+            animation: vertical-pan-fast 60s linear infinite;
+        }
+        #bg-text-layer-3 .text-content { height: 50%; display: block; }
+
+
+        #press-effect-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 50; 
+            opacity: 0;
+            pointer-events: none;
+            transform-style: preserve-3d;
+            background: var(--ink-color);
+        }
+        
+        /* --- ELEMENTOS DE JUEGO (V1) --- */
+        
+        h1, h2 { font-family: 'Merriweather', serif; font-weight: 900; text-transform: uppercase; }
+        
+        /* FIX: CSS Responsivo para el Tablero (Combinado V1 y V2) */
+        #grid-container { 
+            display: grid; 
+            /* Esta es la clave: 20 columnas de fracción igual */
+            grid-template-columns: repeat(20, 1fr); 
+            /* 20 filas de fracción igual */
+            grid-template-rows: repeat(20, 1fr); 
+            gap: 0; 
+            background-color: var(--ink-color); 
+            border: 2px solid var(--ink-color); 
+            /* Forzar que el tablero sea un cuadrado */
+            aspect-ratio: 1 / 1; 
+            /* Ocupar el 100% del wrapper, hasta 800px */
+            width: 100%;
+            max-width: 800px; 
+            margin: auto;
+        }
+        
+        .grid-wrapper {
+            width: 100%;
+            overflow-x: auto; /* Fallback por si la pantalla es MUY pequeña */
+            margin: 0 auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        /* Estilos de celda de V1 */
+        .cell { 
+            width: 100%;
+            height: 100%;
+            text-align: center; 
+            /* FIX: Fuente MUY pequeña pero responsiva */
+            font-size: clamp(0.35rem, 2vw, 0.9rem);
+            font-family: 'Roboto Slab', serif; 
+            font-weight: 700; 
+            text-transform: uppercase; 
+            color: var(--ink-color); 
+            background-color: var(--paper-color); 
+            border: 1px solid var(--ink-color); 
+            border-radius: 0; 
+            caret-color: var(--ink-color); 
+            transition: background-color 0.2s ease, transform 0.1s;
+            padding: 0;
+            margin: 0;
+            /* Evitar spinners en inputs */
+            -moz-appearance: textfield;
+        }
+        .cell::-webkit-outer-spin-button,
+        .cell::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        
+        .cell:not(.empty):focus, .cell.highlight { 
+            outline: none; 
+            background-color: var(--highlight-color); 
+        }
+        
+        .cell.empty { 
+            background-color: var(--ink-color); 
+            border: none; 
+            pointer-events: none; 
+        }
+        
+        /* Número de celda */
+        .cell-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        .cell-number {
+            position: absolute;
+            top: 1px;
+            left: 2px;
+            /* FIX: Fuente de número MUY pequeña pero responsiva */
+            font-size: clamp(0.3rem, 1.5vw, 0.6rem);
+            color: var(--light-ink-color);
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .cell.typed { animation: letter-pop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .cell.correct { background-color: var(--correct-color-bg); color: var(--correct-color-text); }
+        .cell.incorrect { 
+            background-color: var(--incorrect-color-bg); 
+            color: var(--incorrect-color-text); 
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; 
+        }
+        
+        .cell.revealed {
+            background-color: var(--revealed-color-bg);
+            color: var(--revealed-color-text);
+        }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+        
+        .clue-box { 
+            border: 4px double var(--ink-color); 
+            padding: 1rem; 
+            background-color: rgba(240, 240, 240, 0.85); 
+            backdrop-filter: blur(2px); 
+            overflow: auto; /* Para que las pistas se puedan desplazar si son muchas */
+        }
+        /* Resaltado de pista activa */
+        .clue.active { 
+            background-color: var(--highlight-color); 
+            font-weight: 700;
+        }
+        .cell.active-clue {
+            background-color: var(--highlight-color);
+        }
+        
+        .btn-newspaper { 
+            background-color: transparent; 
+            border: 2px solid var(--ink-color); 
+            color: var(--ink-color); 
+            font-weight: 700; 
+            padding: 0.75rem 1.5rem; 
+            transition: all 0.2s ease; 
+            box-shadow: 3px 3px 0px var(--ink-color); 
+        }
+        .btn-newspaper:hover { 
+            background-color: var(--highlight-color); 
+            box-shadow: 1px 1px 0px var(--ink-color); 
+            transform: translate(2px, 2px); 
+        }
+        .btn-newspaper:active, .btn-newspaper:disabled { 
+            box-shadow: 0px 0px 0px var(--ink-color); 
+            transform: translate(3px, 3px); 
+            opacity: 0.7; 
+        }
+        @media (max-width: 640px) {
+            .btn-newspaper { padding: 0.5rem 1rem; font-size: 0.875rem; }
+        }
+
+        #main-menu .title-container { display: inline-block; }
+        #main-menu h1 { border-right: 3px solid var(--ink-color); white-space: nowrap; overflow: hidden; width: 0; animation: typing 2s steps(28, end) forwards, blink .75s step-end infinite; animation-delay: 0.5s; }
+        @keyframes typing { from { width: 0; } to { width: 100%; } }
+        @keyframes blink { from, to { border-right-color: transparent; } 50% { border-right-color: var(--ink-color); } }
+        
+        .game-element { opacity: 0; transform: translateY(10px); transition: opacity 0.5s ease-out, transform 0.5s ease-out; }
+        .game-element.visible { opacity: 1; transform: translateY(0); }
+        
+        #win-modal { background-color: rgba(0,0,0,0.7); } 
+        #win-modal > div { background-color: var(--paper-color); border: 4px double var(--ink-color); }
+        
+        #win-modal h2 {
+            opacity: 0;
+            animation: headline-appear 0.8s ease-out forwards;
+            animation-delay: 0.2s;
+        }
+        @keyframes headline-appear {
+            0% { opacity: 0; transform: translateY(20px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        .confetti { 
+            position: absolute; 
+            width: 12px; 
+            height: 12px; 
+            background-color: var(--ink-color); 
+            opacity: 0.8; 
+            animation-name: fall;
+            animation-timing-function: linear;
+            animation-iteration-count: forwards;
+        }
+        .confetti.star { clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+        .confetti.square { clip-path: none; }
+        .confetti.circle { clip-path: circle(50% at 50% 50%); }
+
+        @keyframes fall { 
+            to { 
+                transform: translateY(100vh) rotate(720deg); 
+                opacity: 0; 
+            } 
+        }
+
+        #game-stats {
+            background-color: rgba(240, 240, 240, 0.85); 
+            border-bottom: 4px double var(--ink-color);
+            padding: 0.5rem 1rem;
+            font-family: 'Roboto Slab', serif;
+            font-weight: 700;
+            color: var(--ink-color);
+            text-align: center;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-wrap: wrap; 
+            gap: 1rem;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        #game-stats span {
+            font-size: 1.1rem;
+            white-space: nowrap;
+        }
+
+        /* --- ESTILOS FORMULARIO (V1) --- */
+        #registration-form {
+            background-color: rgba(240, 240, 240, 0.85);
+            border: 4px double var(--ink-color);
+            padding: 2rem;
+            width: 100%;
+            max-width: 500px;
+        }
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+            color: var(--ink-color);
+        }
+        .form-label .optional {
+            font-weight: 400;
+            color: var(--light-ink-color);
+        }
+        .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            font-family: 'Roboto Slab', serif;
+            border: 2px solid var(--ink-color);
+            background-color: var(--paper-color);
+            color: var(--ink-color);
+            transition: all 0.2s ease;
+        }
+        .form-input:focus {
+            outline: none;
+            background-color: var(--highlight-color);
+            box-shadow: 2px 2px 0px var(--ink-color);
+        }
+        #form-message {
+            margin-top: 1rem;
+            text-align: center;
+            font-weight: 700;
+            min-height: 1.5rem;
+        }
+
+        #confetti-style-container {
+            position: absolute;
+            pointer-events: none;
+        }
+        
+    </style>
+</head>
+<!-- Body de V2, modificado para V1 -->
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- PANTALLA DE CARGA INICIAL -->
+    <div id="loading-screen">
+        <div class="spinner"></div>
+        <div class="loading-text">Cargando...</div>
+    </div>
+
+    <!-- HTML de V1 (Fondos, Overlays, Pantallas) -->
+    <div id="press-effect-overlay"></div>
+    
+    <div id="confetti-style-container"></div>
+    <div id="newspaper-background">
+        <!-- Canvas para partículas: MOVIDO A MAIN PARA QUE SOLO ESTÉ EN LA PANTALLA DE JUEGO -->
+        <div id="bg-text-layer-1">
+            <span class="text-content">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Praesent elementum facilisis leo vel fringilla est. Congue mauris rhoncus aenean vel elit scelerisque mauris. In egestas erat imperdiet sed euismod nisi. Nunc mi ipsum faucibus vitae aliquet nec. Quis lectus nulla at volutpat diam ut. Viverra mauris in aliquam sem. Risus commodo viverra maecenas accumsan lacus vel. Morbi tincidunt augue interdum velit euismod in pellentesque. Massa placerat duis ultricies lacus sed. Amet consectetur adipiscing elit duis tristique. Tellus in metus vulputate eu scelerisque felis imperdiet. Eget nullam non nisi est sit amet facilisis. Vitae et leo duis ut diam. Massa tincidunt nunc pulvinar sapien et. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Praesent elementum facilisis leo vel fringilla est. Congue mauris rhoncus aenean vel elit scelerisque mauris. In egestas erat imperdiet sed euismod nisi. Nunc mi ipsum faucibus vitae aliquet nec. Quis lectus nulla at volutpat diam ut. Viverra mauris in aliquam sem. Risus commodo viverra maecenas accumsan lacus vel. Morbi tincidunt augue interdum velit euismod in pellentesque. Massa placerat duis ultricies lacus sed. Amet consectetur adipiscing elit duis tristique. Tellus in metus vulputate eu scelerisque felis imperdiet. Eget nullam non nisi est sit amet facilisis. Vitae et leo duis ut diam. Massa tincidunt nunc pulvinar sapien et.</span>
+        </div>
+        <div id="bg-text-layer-2">
+            <span class="text-content">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Praesent elementum facilisis leo vel fringilla est. Congue mauris rhoncus aenean vel elit scelerisque mauris. In egestas erat imperdiet sed euismod nisi. Nunc mi ipsum faucibus vitae aliquet nec. Quis lectus nulla at volutpat diam ut. Viverra mauris in aliquam sem. Risus commodo viverra maecenas accumsan lacus vel. Morbi tincidunt augue interdum velit euismod in pellentesque. Massa placerat duis ultricies lacus sed. Amet consectetur adipiscing elit duis tristique. Tellus in metus vulputate eu scelerisque felis imperdiet. Eget nullam non nisi est sit amet facilisis. Vitae et leo duis ut diam. Massa tincidunt nunc pulvinar sapien et. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Praesent elementum facilisis leo vel fringilla est. Congue mauris rhoncus aenean vel elit scelerisque mauris. In egestas erat imperdiet sed euismod nisi. Nunc mi ipsum faucibus vitae aliquet nec. Quis lectus nulla at volutpat diam ut. Viverra mauris in aliquam sem. Risus commodo viverra maecenas accumsan lacus vel. Morbi tincidunt augue interdum velit euismod in pellentesque. Massa placerat duis ultricies lacus sed. Amet consectetur adipiscing elit duis tristique. Tellus in metus vulputate eu scelerisque felis imperdiet. Eget nullam non nisi est sit amet facilisis. Vitae et leo duis ut diam. Massa tincidunt nunc pulvinar sapien et.</span>
+        </div>
+        <div id="bg-text-layer-3">
+            <span class="text-content">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Praesent elementum facilisis leo vel fringilla est. Congue mauris rhoncus aenean vel elit scelerisque mauris. In egestas erat imperdiet sed euismod nisi. Nunc mi ipsum faucibus vitae aliquet nec. Quis lectus nulla at volutpat diam ut. Viverra mauris in aliquam sem. Risus commodo viverra maecenas accumsan lacus vel. Morbi tincidunt augue interdum velit euismod in pellentesque. Massa placerat duis ultricies lacus sed. Amet consectetur adipiscing elit duis tristique. Tellus in metus vulputate eu scelerisque felis imperdiet. Eget nullam non nisi est sit amet facilisis. VitaE et leo duis ut diam. Massa tincidunt nunc pulvinar sapien et. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Praesent elementum facilisis leo vel fringilla est. Congue mauris rhoncus aenean vel elit scelerisque mauris. In egestas erat imperdiet sed euismod nisi. Nunc mi ipsum faucibus vitae aliquet nec. Quis lectus nulla at volutpat diam ut. Viverra mauris in aliquam sem. Risus commodo viverra maecenas accumsan lacus vel. Morbi tincidunt augue interdum velit euismod in pellentesque. Massa placerat duis ultricies lacus sed. Amet consectetur adipiscing elit duis tristique. Tellus in metus vulputate eu scelerisque felis imperdiet. Eget nullam non nisi est sit amet facilisis. Vitae et leo duis ut diam. Massa tincidunt nunc pulvinar sapien et.</span>
+        </div>
+    </div>
+    
+    <button id="mute-btn" class="fixed top-4 right-4 z-50 p-3 rounded-full bg-black bg-opacity-10 hover:bg-opacity-20 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-800">
+        <svg id="sound-on-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <svg id="sound-off-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l-4-4m0 4l4-4" />
+        </svg>
+    </button>
+
+    <!-- Pantalla de Registro -->
+    <div id="registration-screen" class="screen">
+        <form id="registration-form">
+            <h1 class="text-4xl md:text-5xl text-center mb-4 tracking-wider">Registro</h1>
+            <p class="text-lg text-gray-700 mb-8 text-center max-w-md mx-auto">Completa tu registro una sola vez para jugar.</p>
+            <div class="form-group">
+                <label for="reg-nombre" class="form-label">Nombre completo *</label>
+                <input type="text" id="reg-nombre" class="form-input" required>
+            </div>
+            <div class="form-group">
+                <label for="reg-email" class="form-label">Correo electrónico *</label>
+                <input type="email" id="reg-email" class="form-input" required>
+            </div>
+            <div class="form-group">
+                <label for="reg-ciudad" class="form-label">Ciudad *</label>
+                <input type="text" id="reg-ciudad" class="form-input" required>
+            </div>
+            <div class="form-group">
+                <label for="reg-telefono" class="form-label">Teléfono <span class="optional">(Opcional)</span></label>
+                <input type="tel" id="reg-telefono" class="form-input">
+            </div>
+            <div class="form-group">
+                <label for="reg-organismo" class="form-label">Escuela / Empresa / Organismo <span class="optional">(Opcional)</span></label>
+                <input type="text" id="reg-organismo" class="form-input">
+            </div>
+            <button type="submit" id="register-btn" class="btn-newspaper text-2xl w-full">Registrar y Jugar</button>
+            <div id="form-message"></div>
+        </form>
+    </div>
+    
+    <!-- Pantalla de Menú -->
+    <div id="main-menu" class="screen hidden flex-col items-center justify-center text-center p-4">
+        <div class="title-container">
+            <h1 class="text-5xl md:text-7xl mb-4 tracking-wider">El Crucigrama Emprendedor</h1>
+        </div>
+        <p class="text-lg text-gray-700 mb-10 max-w-md">La sección de pasatiempos para mentes de negocios.</p>
+        <div class="flex flex-col items-center gap-6 mb-8">
+            <div class="flex flex-col sm:flex-row gap-4">
+                <button id="play-1p-btn" class="btn-newspaper text-2xl">1 Jugador</button>
+                <button id="play-2p-btn" class="btn-newspaper text-2xl">2 Jugadores</button>
+            </div>
+            <!-- INICIO DE MARCA DE AGUA -->
+            <div class="mt-8"> <!-- Cambiado de mt-4 a mt-8 -->
+                <p class="text-sm mb-2" style="color: var(--ink-color);">Powered by</p>
+                <img src="https://images4.imagebam.com/e1/2a/5d/ME163P2M_o.png" alt="Logo de la empresa" 
+                    style="filter: grayscale(1) brightness(0); width: 120px; height: 48px;"
+                    onerror="this.onerror=null; this.src='https://placehold.co/120x48/111/e8e8e8?text=EMPRESA'; this.style.filter='none';">
+            </div>
+            <!-- FIN DE MARCA DE AGUA -->
+        </div>
+    </div>
+    
+    <!-- Modal de Victoria -->
+    <div id="win-modal" class="screen flex items-center justify-center hidden">
+        <div class="p-8 text-center max-w-sm mx-auto">
+            <h2 id="win-title" class="text-4xl mb-4">¡Felicidades!</h2>
+            <p id="win-message" class="text-lg mb-6">Has completado la edición de hoy de nuestro crucigrama.</p>
+            <div class="flex flex-col gap-4">
+                <button id="win-play-again-btn" class="btn-newspaper">Volver a Jugar</button>
+                <button id="win-menu-btn" class="btn-newspaper">Regresar al Menú</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Pantalla de Juego Principal -->
+    <main class="screen hidden max-w-7xl mx-auto" style="justify-content: flex-start;">
+        
+        <!-- CANVAS DE PARTÍCULAS - MOVIMIENTO AL JUEGO PRINCIPAL -->
+        <canvas id="particle-canvas"></canvas> 
+
+        <div id="game-stats" class="game-element hidden mx-auto">
+            <span id="turn-display">Turno: Jugador 1</span>
+            <span id="p1-score-display">P1: 0</span>
+            <span id="p2-score-display">P2: 0</span>
+        </div>
+
+        <h1 class="game-element text-3xl md:text-4xl font-bold text-center mb-6 tracking-wider">
+            El Crucigrama Emprendedor
+        </h1>
+
+        <!-- Contenedor de Botones -->
+        <div class="game-element flex justify-center items-center flex-wrap mt-6 mb-6 gap-2 md:gap-4">
+            <button id="check-btn" class="btn-newspaper">Revisar</button>
+            <button id="reveal-btn" class="btn-newspaper">Revelar</button>
+            <button id="clear-btn" class="btn-newspaper">Limpiar</button>
+            <button id="reset-btn" class="btn-newspaper">Reiniciar</button>
+            <button id="menu-btn" class="btn-newspaper">Menú</button>
+            <button id="pass-turn-btn" class="btn-newspaper hidden">Pasar Turno</button>
+        </div>
+
+        <!-- Contenedor principal (Cuadrícula y Pistas) -->
+        <div class="game-element flex flex-col lg:flex-row gap-8 w-full">
+            
+            <!-- Columna de la Cuadrícula -->
+            <div class="game-element w-full lg:w-2/3">
+                <div class="grid-wrapper">
+                    <div id="grid-container" class="shadow-lg rounded-lg overflow-hidden">
+                        <!-- Las celdas se generarán aquí con JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Columna de Pistas -->
+            <div class="game-element w-full lg:w-1/3 h-full">
+                <div class="flex flex-col gap-6">
+                    <!-- Pistas Horizontales -->
+                    <div class="clue-box">
+                        <h2 class="text-2xl border-b-2 border-gray-400 pb-2 mb-3">Horizontales</h2>
+                        <ul id="across-clues" class="list-none space-y-2 text-gray-800">
+                            <!-- Pistas generadas por JS -->
+                        </ul>
+                    </div>
+                    <!-- Pistas Verticales -->
+                    <div class="clue-box">
+                        <h2 class="text-2xl border-b-2 border-gray-400 pb-2 mb-3">Verticales</h2>
+                        <ul id="down-clues" class="list-none space-y-2 text-gray-800">
+                            <!-- Pistas generadas por JS -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Script completo de V1 (Periódico) -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // Elemento de Carga
+            const loadingScreen = document.getElementById('loading-screen');
+
+            // ===== LÓGICA DE PARTÍCULAS (Moteado de Tinta) =====
+            const canvas = document.getElementById('particle-canvas');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            // CAMBIO: Reducción de la cantidad de partículas para un efecto más sutil (80)
+            const PARTICLE_COUNT = 80; 
+            const PARTICLE_COLOR = 'rgba(17, 17, 17, 0.6)'; 
+            const MAX_SIZE = 2.5; 
+            const MIN_VELOCITY = 0.3; 
+            const MAX_VELOCITY = 1.0; 
+            // FIN CAMBIO DE PARTÍCULAS
+
+            // Clase Partícula
+            class Particle {
+                constructor() {
+                    this.x = Math.random() * canvas.width;
+                    this.y = Math.random() * canvas.height;
+                    this.size = Math.random() * (MAX_SIZE - 0.5) + 0.5; 
+                    this.velocity = Math.random() * (MAX_VELOCITY - MIN_VELOCITY) + MIN_VELOCITY;
+                }
+
+                update() {
+                    this.y += this.velocity; 
+                    
+                    if (this.y > canvas.height + this.size) {
+                        this.y = -this.size; 
+                        this.x = Math.random() * canvas.width; 
+                        this.velocity = Math.random() * (MAX_VELOCITY - MIN_VELOCITY) + MIN_VELOCITY;
+                    }
+                }
+
+                draw() {
+                    ctx.fillStyle = PARTICLE_COLOR;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Inicialización de Partículas
+            function initParticles() {
+                // El tamaño del canvas debe coincidir con el tamaño de su contenedor 'main.screen'
+                const mainRect = mainGame.getBoundingClientRect();
+                canvas.width = mainRect.width;
+                canvas.height = mainRect.height;
+                particles = [];
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    particles.push(new Particle());
+                }
+            }
+
+            // Bucle de Animación
+            function animateParticles() {
+                // Solo animar si la pantalla de juego es visible
+                if (!mainGame.classList.contains('hidden')) { 
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    particles.forEach(p => {
+                        p.update();
+                        p.draw();
+                    });
+                }
+                requestAnimationFrame(animateParticles);
+            }
+            
+            // Reajustar el lienzo al cambiar el tamaño de la ventana
+            window.addEventListener('resize', initParticles);
+            
+            // ===================================
+
+            // ===== URL DE REGISTRO (MOCK) =====
+            // Nota: Esta URL es un ejemplo. Si no se usa un backend real, el fetch fallará (no-cors), pero el juego continuará.
+            const REGISTRATION_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbweiHo78T4fMAV4J6hhTOL6gt96CnWDjZIUl5QkzuiuRJTzJBoZm8473yy-W1Tv_a_B/exec";
+            
+            // ===== REFERENCIAS A DOM =====
+            const registrationScreen = document.getElementById('registration-screen');
+            const mainMenu = document.getElementById('main-menu');
+            const mainGame = document.querySelector('main.screen');
+            const gridContainer = document.getElementById('grid-container');
+            const acrossClues = document.getElementById('across-clues');
+            const downClues = document.getElementById('down-clues');
+            const checkBtn = document.getElementById('check-btn');
+            const resetBtn = document.getElementById('reset-btn'); 
+            const winModal = document.getElementById('win-modal');
+            const winTitle = document.getElementById('win-title');
+            const winPlayAgainBtn = document.getElementById('win-play-again-btn');
+            const winMenuBtn = document.getElementById('win-menu-btn');
+            const muteBtn = document.getElementById('mute-btn');
+            const soundOnIcon = document.getElementById('sound-on-icon');
+            const soundOffIcon = document.getElementById('sound-off-icon');
+            const menuBtn = document.getElementById('menu-btn');
+            const gameElements = Array.from(document.querySelectorAll('.game-element'));
+            const pressEffectOverlay = document.getElementById('press-effect-overlay');
+            const winMessage = document.getElementById('win-message');
+            const revealBtn = document.getElementById('reveal-btn');
+            const clearBtn = document.getElementById('clear-btn');
+            const confettiStyleContainer = document.getElementById('confetti-style-container');
+            const play1PBtn = document.getElementById('play-1p-btn');
+            const play2PBtn = document.getElementById('play-2p-btn');
+            const passTurnBtn = document.getElementById('pass-turn-btn');
+            const gameStats = document.getElementById('game-stats');
+            const turnDisplay = document.getElementById('turn-display');
+            const p1ScoreDisplay = document.getElementById('p1-score-display');
+            const p2ScoreDisplay = document.getElementById('p2-score-display');
+            const registrationForm = document.getElementById('registration-form');
+            const registerBtn = document.getElementById('register-btn');
+            const formMessage = document.getElementById('form-message');
+
+            // ===== ESTADO DEL JUEGO =====
+            let isMuted = false;
+            const FALL_DURATION_MS = 400; 
+            let gameMode = '1P';
+            let currentPlayer = 1;
+            let scores = { p1: 0, p2: 0 };
+            let correctWords = new Set(); 
+            
+            // ===== LÓGICA DE SONIDO (Tone.js) =====
+            const polySynth = new Tone.PolySynth(Tone.Synth).toDestination();
+            const markerNoise = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 } }).toDestination();
+            
+            const revealNoise = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.01 } }).toDestination();
+            revealNoise.volume.value = -20;
+            
+            const dissolveNoise = new Tone.NoiseSynth({
+                noise: { type: 'pink' },
+                envelope: { attack: 0.01, decay: 0.3, sustain: 0, release: 0.1 }
+            }).toDestination();
+            dissolveNoise.volume.value = -12;
+            const dissolveFilter = new Tone.AutoFilter({
+                frequency: "2m",
+                baseFrequency: 500,
+                octaves: 4
+            }).connect(dissolveNoise.output); 
+
+
+            const restartNoise = new Tone.NoiseSynth({ noise: { type: "brown" }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.1 }, }).toDestination();
+            restartNoise.volume.value = -10;
+            const restartSynth = new Tone.Synth({ oscillator: { type: "sawtooth" }, envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.1 } }).toDestination();
+            restartSynth.volume.value = -15;
+
+            const typewriterNoise = new Tone.NoiseSynth({
+                noise: { type: 'white' },
+                envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.05 }
+            }).toDestination();
+            typewriterNoise.volume.value = -18;
+            
+            const typewriterPluck = new Tone.MembraneSynth({
+                pitchDecay: 0.01,
+                octaves: 2,
+                envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.05 }
+            }).toDestination();
+            typewriterPluck.volume.value = -15;
+
+
+            const playSound = (note, duration) => {
+                if (isMuted) return;
+                try {
+                    if(Tone.context.state !== 'running') { Tone.start(); }
+                    polySynth.triggerAttackRelease(note, duration);
+                } catch (e) {
+                    console.warn("Tone.js error:", e);
+                }
+            };
+            const playCheckSound = (success) => {
+                if (isMuted) return;
+                try {
+                    if(Tone.context.state !== 'running') { Tone.start(); }
+                    if (success) {
+                        polySynth.triggerAttackRelease(['G5', 'B5'], '8n', Tone.now());
+                        markerNoise.triggerAttackRelease('8n', Tone.now() + 0.1, 0.5); 
+                    } else {
+                        polySynth.triggerAttackRelease(['C3', 'C#3'], '8n', Tone.now());
+                        markerNoise.triggerAttackRelease('8n', Tone.now() + 0.1, 0.3);
+                    }
+                } catch (e) {
+                    console.warn("Tone.js error:", e);
+                }
+            }
+            
+            const playRevealSound = () => {
+                if (isMuted) return;
+                try {
+                    if(Tone.context.state !== 'running') { Tone.start(); }
+                    revealNoise.triggerAttackRelease('32n');
+                } catch (e) {
+                    console.warn("Tone.js error:", e);
+                }
+            }
+            
+            const playTypewriterSound = () => {
+                if (isMuted) return;
+                try {
+                    if(Tone.context.state !== 'running') { Tone.start(); }
+                    const now = Tone.now();
+                    typewriterNoise.triggerAttackRelease('32n', now);
+                    typewriterPluck.triggerAttackRelease('G4', '32n', now + 0.01);
+                } catch (e) {
+                    console.warn("Tone.js error:", e);
+                }
+            }
+            
+            const playDissolveSound = () => {
+                if (isMuted) return;
+                try {
+                    if(Tone.context.state !== 'running') { Tone.start(); }
+                    dissolveFilter.start(); 
+                    const now = Tone.now();
+                    dissolveNoise.triggerAttackRelease('8n', now);
+                    dissolveFilter.frequency.rampTo(2000, '8n', now);
+                } catch (e) { console.warn("Tone.js error:", e); }
+            }
+
+            const playRestartSound = () => {
+                if (isMuted) return;
+                try {
+                    if(Tone.context.state !== 'running') { Tone.start(); }
+                    restartNoise.triggerAttackRelease("8n");
+                    restartSynth.triggerAttackRelease("C3", "8n", Tone.now() + 0.05);
+                } catch (e) {
+                    console.warn("Tone.js error:", e);
+                }
+            }
+
+            // MÚSICA DE FONDO 
+            let backgroundMusic = null;
+
+            function startBackgroundMusic() {
+                if (isMuted || backgroundMusic) return; 
+
+                try {
+                    if (Tone.context.state !== 'running') { Tone.start(); }
+
+                    const reverb = new Tone.Reverb(2.5).toDestination();
+                    const filter = new Tone.Filter(800, "lowpass").connect(reverb);
+                    
+                    const musicSynth = new Tone.FMSynth({
+                        harmonicity: 3.01,
+                        modulationIndex: 14,
+                        envelope: { attack: 0.01, decay: 0.3, sustain: 0.1, release: 0.8 },
+                        modulation: { type: "square" },
+                        modulationEnvelope: { attack: 0.01, decay: 0.2, sustain: 0.3, release: 0.1 }
+                    }).connect(filter);
+                    musicSynth.volume.value = -18;
+
+                    const chords = [
+                        ['C4', 'E4', 'G4'], // C Major
+                        ['A3', 'C4', 'E4'], // Am
+                        ['F3', 'A3', 'C4'], // F
+                        ['G3', 'B3', 'D4']  // G
+                    ];
+                    let chordIndex = 0;
+
+                    backgroundMusic = new Tone.Loop(time => {
+                        const chord = chords[chordIndex % chords.length];
+                        musicSynth.triggerAttackRelease(chord[0], '2n', time);
+                        musicSynth.triggerAttackRelease(chord[1], '2n', time + Tone.Time('4n').toSeconds());
+                        musicSynth.triggerAttackRelease(chord[2], '2n', time + (Tone.Time('4n').toSeconds() * 2));
+                        chordIndex++;
+                    }, '1m'); 
+
+                    Tone.Transport.bpm.value = 90;
+                    Tone.Transport.start();
+                    backgroundMusic.start(0);
+
+                } catch(e) {
+                    console.warn("Error al iniciar música de fondo:", e);
+                    backgroundMusic = null; 
+                }
+            }
+
+            function stopBackgroundMusic() {
+                if (backgroundMusic) {
+                    backgroundMusic.stop(0);
+                    backgroundMusic.dispose();
+                    backgroundMusic = null;
+                }
+            }
+            
+            // ===== MANEJO DE PANTALLAS Y ANIMACIONES =====
+            const switchScreen = (screenToShow, screenToHide) => {
+                document.body.style.pointerEvents = 'none'; 
+                screenToHide.classList.remove('rise-in');
+                screenToHide.classList.add('fall-out');
+                setTimeout(() => {
+                    screenToHide.classList.add('hidden');
+                    screenToHide.classList.remove('fall-out');
+                    screenToShow.classList.remove('hidden');
+                    screenToShow.classList.remove('fall-out'); 
+                    screenToShow.classList.add('rise-in'); 
+                    setTimeout(() => {
+                        screenToShow.classList.remove('rise-in');
+                        document.body.style.pointerEvents = 'auto';
+                    }, FALL_DURATION_MS);
+                    if (screenToShow === mainGame) {
+                        // Inicializar partículas cuando se muestra la pantalla de juego
+                        initParticles(); 
+                        gameElements.forEach((el, index) => {
+                            if (!el.classList.contains('hidden')) {
+                                el.classList.remove('visible'); 
+                                setTimeout(() => { el.classList.add('visible') }, 50 + 100); 
+                            }
+                        });
+                    } else {
+                        gameElements.forEach(el => el.classList.remove('visible'));
+                        if (screenToShow === winModal) {
+                            // Truco para reiniciar animación CSS
+                            winTitle.style.animation = 'none';
+                            winTitle.offsetHeight;
+                            winTitle.style.animation = null; 
+                            launchConfetti(); 
+                        }
+                    }
+                }, FALL_DURATION_MS); 
+            }; 
+
+            const animateButtonPress = (btn, callback, soundNote) => {
+                if (btn) btn.classList.add('btn-press-active');
+                // pressEffectOverlay.classList.add('active'); // Se omite el overlay, ya que no se implementó la animación en el CSS proporcionado
+                playSound(soundNote, '8n');
+                startBackgroundMusic(); 
+                setTimeout(() => {
+                    if (btn) btn.classList.remove('btn-press-active');
+                    // pressEffectOverlay.classList.remove('active');
+                    if (callback) callback();
+                }, 300);
+            }
+            
+            const updateGameStats = () => {
+                if (gameMode === '1P') return;
+                turnDisplay.textContent = `Turno: Jugador ${currentPlayer}`;
+                p1ScoreDisplay.textContent = `P1: ${scores.p1}`;
+                p2ScoreDisplay.textContent = `P2: ${scores.p2}`;
+            }
+
+            const switchTurn = () => {
+                currentPlayer = currentPlayer === 1 ? 2 : 1;
+                updateGameStats();
+                playSound('A4', '4n');
+            }
+            
+            const startGame = (mode) => {
+                gameMode = mode;
+                resetGame(false);
+                switchScreen(mainGame, mainMenu);
+            }
+
+            // ===== INICIO DE LÓGICA DE JUEGO (CRUCIGRAMA) =====
+
+            // --- 1. LISTA DE PALABRAS ---
+            const rawVerticalWords = `
+Emprendedor: Persona que concibe, inicia y desarrolla una nueva empresa o proyecto.
+Innovación: Proceso de introducir novedades y cambios que mejoran o crean valor en un producto o servicio.
+Mercado: Conjunto de consumidores y organizaciones que demandan un producto o servicio específico.
+Cliente: Persona u organización que adquiere los productos o servicios de la empresa.
+Modelo: Es la estructura o plan que describe cómo una empresa crea, entrega y captura valor.
+Finanzas: Área que gestiona los recursos económicos, ingresos y gastos de un negocio.
+Riesgo: Posibilidad de que ocurra un evento que afecte negativamente los resultados de la empresa.
+Visión: Declaración que describe el estado futuro deseado de la empresa a largo plazo.
+Misión: Propósito o razón de ser de una empresa; su contribución esencial al mercado.
+Ventas: Acto de transferir la propiedad de un producto o servicio a cambio de dinero.
+Utilidad: Ganancia o beneficio económico que se obtiene después de restar los costos a los ingresos.
+Costo: Gasto económico que representa la fabricación de un producto o la prestación de un servicio.
+Liderazgo: Capacidad de influir en un equipo para trabajar con entusiasmo hacia un objetivo común.
+Estrategia: Plan de acción general diseñado para alcanzar los objetivos a largo plazo de una empresa.
+Producto: Bien físico o servicio ofrecido en el mercado para satisfacer una necesidad o deseo.
+Servicio: Actividad intangible que se proporciona para satisfacer una necesidad.
+Propuesta: El valor único que una empresa ofrece a su segmento de clientes.
+Recursos: Elementos como el capital, el personal o los equipos necesarios para operar un negocio.
+Alianzas: Acuerdos de colaboración entre dos o más empresas para lograr un objetivo mutuo.
+Segmento: Grupo de clientes con características y necesidades similares al que se dirige la empresa.
+Canales: Vías a través de las cuales la empresa se comunica y entrega su propuesta de valor a los clientes.
+Egresos: Salidas de dinero o pagos que realiza la empresa para su funcionamiento.
+Ingresos: Dinero que entra a la empresa por la venta de productos o servicios.
+Metas: Objetivos específicos, medibles, alcanzables, relevantes y definidos en el tiempo (SMART).
+Marca: Nombre, término, diseño o símbolo que identifica un producto o servicio de otro.
+Patente: Derecho exclusivo concedido sobre una invención, que impide a terceros usarla sin permiso.
+Licencia: Permiso formal para utilizar una propiedad intelectual o realizar una actividad comercial.
+Prototipo: Modelo inicial de un producto que se utiliza para probar conceptos o procesos.
+Bootstrapping: Proceso de financiar una empresa únicamente con recursos propios y las ganancias iniciales.
+Capital: Dinero o bienes invertidos para generar ganancias o iniciar un negocio.
+Valores: Principios éticos que guían las decisiones y el comportamiento de una empresa y sus empleados.
+Oportunidad: Situación favorable en el mercado que un emprendedor puede aprovechar.
+Creatividad: Capacidad de generar ideas originales y soluciones novedosas.
+Resiliencia: Capacidad de un emprendedor para adaptarse y recuperarse de la adversidad.
+Networking: Creación y mantenimiento de una red de contactos profesionales para beneficio mutuo.
+Competencia: Empresas que ofrecen productos o servicios similares en el mismo mercado.
+Diferenciación: Estrategia para hacer que un producto o servicio destaque sobre la competencia.
+Escalar: Capacidad de aumentar los ingresos de una empresa sin un incremento significativo de los costos.
+Margen: Diferencia entre el precio de venta de un producto y su costo de producción.
+Rentabilidad: Capacidad de una inversión para generar ganancias o beneficios.
+Inversión: Colocación de capital en un proyecto con la expectativa de obtener un rendimiento futuro.
+Negocio: Actividad, ocupación o sistema con fines de lucro.
+Planificación: Proceso de establecer objetivos y definir las acciones y recursos para lograrlos.
+Objetivo: Resultado específico que se espera alcanzar en un período determinado.
+Pitch: Presentación concisa de la idea de negocio ante posibles inversores o socios.
+Franquicia: Licencia que permite a una persona utilizar el nombre y modelo de negocio de otra empresa.
+Análisis: Examen detallado de una situación o información para comprenderla y tomar decisiones.
+Ecosistema: Conjunto de organizaciones e individuos que apoyan el desarrollo de nuevos emprendimientos.
+Asesoría: Servicio de consejo y guía profesional en un área específica del negocio.
+Desarrollo: Proceso de crecimiento, mejora y evolución de la empresa o sus productos.
+`;
+            const rawHorizontalWords = `
+Emprendimiento: Acción de iniciar o llevar a cabo un negocio o proyecto con riesgo e innovación.
+Estructura: Disposición organizada de las partes de una empresa, como departamentos y jerarquías.
+Proceso: Conjunto de actividades interrelacionadas que transforman entradas en salidas.
+Adquisición: Compra de una empresa o una parte sustancial de esta por otra.
+Recuperación: Período de tiempo en el que una inversión inicial logra generar ganancias iguales a lo invertido.
+Deuda: Obligación financiera que se tiene con un tercero y debe ser pagada.
+Cartera: Conjunto de productos o servicios que una empresa ofrece al mercado.
+Branding: Proceso de construcción y gestión de una marca.
+Outsourcing: Subcontratación de funciones o procesos de negocio a proveedores externos.
+Fidelidad: Lealtad de un cliente hacia una marca, producto o servicio.
+Eficacia: Grado en que se alcanzan los objetivos y resultados deseados.
+Eficiencia: Logro de los objetivos utilizando la mínima cantidad de recursos.
+Benchmarking: Proceso de comparar los productos, servicios y procesos de una empresa con los de los mejores competidores.
+Lanzamiento: Introducción formal de un nuevo producto o servicio al mercado.
+Distribución: Proceso de llevar un producto o servicio desde el productor hasta el consumidor final.
+Publicidad: Comunicación pagada no personal que promueve productos o servicios.
+Promoción: Actividades para aumentar las ventas a corto plazo, como ofertas o descuentos.
+Logística: Gestión del flujo de bienes, información y otros recursos entre el punto de origen y el de consumo.
+Incubadora: Organización que ayuda a startups a desarrollarse, ofreciendo recursos y mentoría.
+Aceleradora: Programa intensivo y de corta duración para escalar empresas con potencial de crecimiento.
+Flujo: Movimiento de dinero que entra y sale de la empresa en un periodo determinado.
+Presupuesto: Estimación detallada de ingresos y gastos para un período futuro.
+Sostenibilidad: Capacidad de un negocio para operar a largo plazo sin comprometer recursos futuros.
+Expansión: Estrategia de crecimiento que implica aumentar la escala o el alcance geográfico del negocio.
+Marketing: Conjunto de técnicas para investigar el mercado, diseñar el producto y promover las ventas.
+Colaborador: Persona que trabaja en la empresa; sinónimo de empleado o integrante del equipo.
+Crisis: Momento de inestabilidad o punto de inflexión que requiere una acción decisiva.
+Mentoría: Asesoramiento ofrecido por una persona con experiencia a otra que está iniciando un negocio.
+Motivación: Impulso interno o externo que lleva a una persona a actuar para alcanzar sus metas.
+Proyección: Estimación de los resultados o eventos futuros de un negocio.
+Viabilidad: Capacidad de un proyecto de ser exitoso, factible y rentable.
+Recaudación: Proceso de obtener fondos o capital para un negocio.
+Stakeholders: Personas o grupos interesados en el éxito de una empresa (clientes, empleados, inversores, etc.).
+Recurso: Bien económico que la empresa utiliza para producir o prestar un servicio.
+Regulación: Conjunto de normas y leyes que rigen el funcionamiento de una actividad económica.
+Responsabilidad: Obligación de una empresa de considerar el impacto social y ambiental de sus actividades.
+Pivotar: Cambio estratégico en la dirección del negocio, usualmente basado en el aprendizaje del mercado.
+Nichos: Pequeño segmento de un mercado, con necesidades específicas y poco atendidas.
+Lealtad: Grado de compromiso de un cliente con una marca o producto, manifestado en compras repetidas.
+Eficiencia: Relación entre los recursos utilizados y los resultados obtenidos.
+Eficacia: Logro de los objetivos propuestos.
+Delegación: Asignación de tareas o responsabilidades a otra persona del equipo.
+Auditoría: Examen sistemático y oficial de los registros financieros y operativos de una empresa.
+Inventario: Cantidad de bienes o productos almacenados listos para la venta.
+Feedback: Información u opinión sobre un producto, servicio o desempeño.
+Desempeño: Evaluación del rendimiento y la productividad de un empleado o de la empresa.
+Accionista: Persona que posee una parte (acciones) de una empresa.
+Valoración: Proceso de estimar el valor económico de una empresa.
+Burocracia: Exceso de trámites y normas que pueden dificultar el desarrollo de un negocio.
+Crecimiento: Aumento de las ventas, los ingresos, el tamaño o la cuota de mercado de una empresa.
+`;
+
+            // --- 2. VARIABLES GLOBALES DE JUEGO ---
+            const GRID_SIZE = 20;
+            let allVerticalWords = [];
+            let allHorizontalWords = [];
+            let solutionGrid = []; 
+            let wordStartMap = [];
+            let globalClues = { v: [], h: [] };
+
+            // --- 3. FUNCIONES AUXILIARES ---
+            /**
+             * Normaliza la cadena, quitando acentos y forzando mayúsculas, 
+             * pero manteniendo la letra Ñ.
+             */
+            function normalizeString(str) {
+                str = str.toUpperCase(); // "diseño" -> "DISEÑO", "ávila" -> "ÁVILA"
+
+                // Reemplaza vocales acentuadas
+                str = str.replace(/[ÁÄÀÂ]/g, 'A');
+                str = str.replace(/[ÉËÈÊ]/g, 'E');
+                str = str.replace(/[ÍÏÌÎ]/g, 'I');
+                str = str.replace(/[ÓÖÒÔ]/g, 'O');
+                str = str.replace(/[ÚÜÙÛ]/g, 'U');
+                
+                // Filtra para permitir solo A-Z y Ñ
+                str = str.replace(/[^A-ZÑ]/g, ""); 
+                
+                return str;
+            }
+
+            function parseWords(rawText) {
+                return rawText.split('\n').filter(line => line.includes(':')).map(line => {
+                    const [word, ...clueParts] = line.split(':');
+                    const clue = clueParts.join(':').trim();
+                    const normalizedWord = normalizeString(word.trim());
+                    return { word: normalizedWord, clue: clue };
+                }).filter(w => w.word.length > 0 && w.word.length <= GRID_SIZE);
+            }
+
+            function pickRandom(arr, count) {
+                let shuffled = [...arr].sort(() => 0.5 - Math.random());
+                return shuffled.slice(0, count);
+            }
+
+            function createEmptyGrid(size, fill = null) {
+                return Array.from({ length: size }, () => Array(size).fill(fill));
+            }
+
+            // --- 4. LÓGICA DE GENERACIÓN ---
+            function canPlace(word, x, y, direction, grid) {
+                if (direction === 'horizontal') {
+                    if (x < 0 || x + word.length > GRID_SIZE || y < 0 || y >= GRID_SIZE) return false;
+                } else {
+                    if (y < 0 || y + word.length > GRID_SIZE || x < 0 || x >= GRID_SIZE) return false;
+                }
+                for (let i = 0; i < word.length; i++) {
+                    let currentX = x, currentY = y;
+                    if (direction === 'horizontal') currentX += i;
+                    else currentY += i;
+                    const letter = word[i];
+                    const existingLetter = grid[currentY][currentX];
+                    if (existingLetter !== null && existingLetter !== letter) return false;
+                    
+                    // Comprobación de que no se pegue a otras palabras en direcciones opuestas (cruce)
+                    if (existingLetter === null) {
+                        // Horizontal: No debe tener letras arriba o abajo
+                        if (direction === 'horizontal') {
+                            if ((currentY > 0 && grid[currentY - 1][currentX] !== null) || (currentY < GRID_SIZE - 1 && grid[currentY + 1][currentX] !== null)) return false;
+                        } 
+                        // Vertical: No debe tener letras a la izquierda o derecha
+                        else {
+                            if ((currentX > 0 && grid[currentY][currentX - 1] !== null) || (currentX < GRID_SIZE - 1 && grid[currentY][currentX + 1] !== null)) return false;
+                        }
+                    }
+                }
+                // Comprobación de que no haya letras adyacentes al inicio y final de la palabra (misma dirección)
+                if (direction === 'horizontal') {
+                    if ((x > 0 && grid[y][x - 1] !== null) || (x + word.length < GRID_SIZE && grid[y][x + word.length] !== null)) return false;
+                } else {
+                    if ((y > 0 && grid[y - 1][x] !== null) || (y + word.length < GRID_SIZE && grid[y + word.length][x] !== null)) return false;
+                }
+                return true;
+            }
+
+            function placeWord(wordObj, x, y, direction, num, grid, map, clues) {
+                for (let i = 0; i < wordObj.word.length; i++) {
+                    if (direction === 'horizontal') grid[y][x + i] = wordObj.word[i];
+                    else grid[y + i][x] = wordObj.word[i];
+                }
+                const dirV1 = (direction === 'horizontal') ? 'across' : 'down';
+                map[y][x] = { num: num, dir: dirV1 }; 
+                
+                const clueEntry = { num: num, clue: wordObj.clue, word: wordObj.word };
+                if (direction === 'horizontal') clues.h.push(clueEntry);
+                else clues.v.push(clueEntry);
+            }
+
+            function generateCrosswordLayout() {
+                // Seleccionar un subconjunto para asegurar un tablero manejable y diferente
+                const vCount = 5;
+                const hCount = 5;
+
+                let selectedVertical = pickRandom(allVerticalWords, vCount); 
+                let selectedHorizontal = pickRandom(allHorizontalWords, hCount); 
+                
+                let allWords = [
+                    ...selectedVertical.map(w => ({ ...w, dir: 'vertical' })),
+                    ...selectedHorizontal.map(w => ({ ...w, dir: 'horizontal' }))
+                ];
+                
+                // Ordenar por longitud para intentar colocar las más largas primero
+                allWords.sort((a, b) => b.word.length - a.word.length);
+                let grid = createEmptyGrid(GRID_SIZE, null);
+                let map = createEmptyGrid(GRID_SIZE, null);
+                let clues = { v: [], h: [] };
+                let wordNumber = 1;
+                let placedWords = [];
+                
+                if (allWords.length === 0) return { grid, map, clues };
+                
+                const firstWord = allWords.shift();
+                let startX, startY;
+                
+                // Colocar la primera palabra en el centro
+                if (firstWord.dir === 'horizontal') {
+                    startX = Math.floor((GRID_SIZE - firstWord.word.length) / 2);
+                    startY = Math.floor(GRID_SIZE / 2);
+                } else {
+                    startX = Math.floor(GRID_SIZE / 2);
+                    startY = Math.floor((GRID_SIZE - firstWord.word.length) / 2);
+                }
+                placeWord(firstWord, startX, startY, firstWord.dir, wordNumber++, grid, map, clues);
+                placedWords.push({ ...firstWord, x: startX, y: startY });
+                
+                let wordsToRetry = [];
+                let maxAttempts = allWords.length * 10;
+                let attempts = 0;
+                
+                while(allWords.length > 0 || wordsToRetry.length > 0) {
+                    let wordToPlace = allWords.length > 0 ? allWords.shift() : wordsToRetry.shift();
+
+                    if (attempts++ > maxAttempts) break; 
+                    
+                    let bestFit = null;
+                    
+                    // Buscar intersecciones
+                    outerLoop:
+                    for (const pWord of placedWords) {
+                        if (pWord.dir === wordToPlace.dir) continue;
+                        for (let i = 0; i < wordToPlace.word.length; i++) {
+                            for (let j = 0; j < pWord.word.length; j++) {
+                                if (wordToPlace.word[i] === pWord.word[j]) {
+                                    let newX, newY;
+                                    
+                                    // Calcular la posición donde se cruzaría
+                                    if (wordToPlace.dir === 'horizontal') {
+                                        // pWord es vertical (x=constante, y=variable)
+                                        newX = pWord.x - i;
+                                        newY = pWord.y + j;
+                                    } else { // wordToPlace es vertical
+                                        // pWord es horizontal (y=constante, x=variable)
+                                        newX = pWord.x + j;
+                                        newY = pWord.y - i;
+                                    }
+                                    
+                                    if (canPlace(wordToPlace.word, newX, newY, wordToPlace.dir, grid)) {
+                                        bestFit = { x: newX, y: newY };
+                                        break outerLoop; 
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    if (bestFit) {
+                        placeWord(wordToPlace, bestFit.x, bestFit.y, wordToPlace.dir, wordNumber++, grid, map, clues);
+                        placedWords.push({ ...wordToPlace, x: bestFit.x, y: bestFit.y });
+                    } else {
+                        // Si no se encontró intersección, se añade a la lista de reintentos
+                        wordsToRetry.push(wordToPlace);
+                    }
+                }
+                
+                return { grid, map, clues };
+            }
+
+
+            // --- 5. LÓGICA DE RENDERIZADO ---
+            
+            function drawGrid_V1_Style() {
+                gridContainer.innerHTML = '';
+
+                for (let y = 0; y < GRID_SIZE; y++) {
+                    for (let x = 0; x < GRID_SIZE; x++) {
+                        const cellLetter = solutionGrid[y][x];
+                        const cellStart = wordStartMap[y][x];
+                        
+                        const wrapper = document.createElement('div');
+                        wrapper.className = 'cell-wrapper';
+                        wrapper.style.gridRow = y + 1;
+                        wrapper.style.gridColumn = x + 1;
+                        
+                        const input = document.createElement('input');
+                        input.type = 'text';
+                        input.maxLength = 1;
+                        input.classList.add('cell', 'p-0', 'm-0');
+                        input.dataset.y = y;
+                        input.dataset.x = x;
+                        input.id = `cell-${y}-${x}`;
+                        
+                        if (cellLetter !== null) {
+                            wrapper.classList.add('relative', 'flex', 'items-center', 'justify-center');
+                            input.addEventListener('input', handleInput_V1_Style);
+                            input.addEventListener('keydown', handleKeyDown_V1_Style);
+                            input.addEventListener('focus', () => highlightClueFromCell(x, y));
+                            
+                            if (cellStart !== null) {
+                                const numberLabel = document.createElement('div');
+                                numberLabel.className = 'cell-number';
+                                numberLabel.textContent = cellStart.num;
+                                wrapper.appendChild(numberLabel);
+                            }
+                            wrapper.appendChild(input);
+                        } else {
+                            input.classList.add('empty');
+                            wrapper.appendChild(input);
+                        }
+                        gridContainer.appendChild(wrapper);
+                    }
+                }
+            }
+
+            function drawClues_V1_Style(clues) {
+                const horizontalCluesList = acrossClues;
+                const verticalCluesList = downClues;
+                
+                horizontalCluesList.innerHTML = '';
+                verticalCluesList.innerHTML = '';
+                
+                clues.h.sort((a, b) => a.num - b.num);
+                clues.v.sort((a, b) => a.num - b.num);
+                
+                clues.h.forEach(c => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<strong>${c.num}.</strong> ${c.clue}`;
+                    li.classList.add('clue', 'p-1', 'cursor-pointer', 'hover:bg-gray-200'); 
+                    li.addEventListener('click', () => highlightWord(c.num, 'across'));
+                    horizontalCluesList.appendChild(li);
+                });
+                
+                clues.v.forEach(c => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<strong>${c.num}.</strong> ${c.clue}`;
+                    li.classList.add('clue', 'p-1', 'cursor-pointer', 'hover:bg-gray-200');
+                    li.addEventListener('click', () => highlightWord(c.num, 'down'));
+                    verticalCluesList.appendChild(li);
+                });
+            }
+        
+            // --- 6. MANEJADORES de EVENTOS ---
+            
+            function clearAllHighlights() {
+                document.querySelectorAll('.clue.active').forEach(el => el.classList.remove('active'));
+                document.querySelectorAll('.cell.active-clue').forEach(el => el.classList.remove('active-clue'));
+            }
+
+            function highlightWord(clueNum, dirKey) {
+                clearAllHighlights(); 
+                
+                const clueList = (dirKey === 'across') ? globalClues.h : globalClues.v;
+                const clueData = clueList.find(c => c.num === clueNum);
+                if (!clueData) return;
+
+                let startX = -1, startY = -1;
+                for (let y=0; y<GRID_SIZE; y++) {
+                    for (let x=0; x<GRID_SIZE; x++) {
+                        const startInfo = wordStartMap[y][x];
+                        if (startInfo && startInfo.num === clueNum && startInfo.dir === dirKey) {
+                            startY = y;
+                            startX = x;
+                            break;
+                        }
+                    }
+                    if (startX !== -1) break;
+                }
+                if (startX === -1) return;
+
+                const firstCell = document.getElementById(`cell-${startY}-${startX}`);
+                if (firstCell) {
+                    firstCell.focus();
+                    highlightClueFromCell(startX, startY);
+                }
+            }
+            
+            function highlightClueFromCell(cellX, cellY) {
+                clearAllHighlights(); 
+
+                for (const clue of [...globalClues.h, ...globalClues.v]) {
+                    const dirKey = globalClues.h.includes(clue) ? 'across' : 'down';
+                    
+                    let startX = -1, startY = -1;
+                    for (let y=0; y<GRID_SIZE; y++) {
+                        for (let x=0; x<GRID_SIZE; x++) {
+                            const startInfo = wordStartMap[y][x];
+                            if (startInfo && startInfo.num === clue.num && startInfo.dir === dirKey) {
+                                startY = y;
+                                startX = x;
+                                break;
+                            }
+                        }
+                        if (startX !== -1) break;
+                    }
+                    if (startX === -1) continue;
+
+                    let belongsToWord = false;
+                    for (let i = 0; i < clue.word.length; i++) {
+                        const r = (dirKey === 'across') ? startY : startY + i;
+                        const c = (dirKey === 'across') ? startX + i : startX;
+                        const input = document.getElementById(`cell-${r}-${c}`);
+                        if (r === cellY && c === cellX) {
+                            belongsToWord = true;
+                            break;
+                        }
+                    }
+
+                    if (belongsToWord) {
+                        
+                        // 1. Resaltar pista
+                        const clueListId = (dirKey === 'across') ? 'across-clues' : 'down-clues';
+                        const clueList = document.getElementById(clueListId);
+                        if (clueList) {
+                            const cluesEls = Array.from(clueList.children);
+                            for (const clueEl of cluesEls) {
+                                if (clueEl.innerHTML.startsWith(`<strong>${clue.num}.</strong>`)) {
+                                    clueEl.classList.add('active');
+                                    clueEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                    break;
+                                }
+                            }
+                        }
+
+                        // 2. Resaltar celdas
+                        for (let i = 0; i < clue.word.length; i++) {
+                            const r = (dirKey === 'across') ? startY : startY + i;
+                            const c = (dirKey === 'across') ? startX + i : startX;
+                            const input = document.getElementById(`cell-${r}-${c}`);
+                            if (input) {
+                                input.classList.add('active-clue');
+                            }
+                        }
+                    }
+                }
+            }
+            
+            function handleInput_V1_Style(e) {
+                const input = e.target;
+                
+                // Normaliza el valor después de la entrada
+                input.value = normalizeString(input.value); 
+                
+                if (input.value.length === 1) {
+                    playTypewriterSound(); 
+                    input.classList.add('typed'); 
+                    setTimeout(() => input.classList.remove('typed'), 250);
+                    
+                    const { x, y } = input.dataset;
+                    let nextInput = findNextInput(parseInt(y), parseInt(x));
+                    if (nextInput) {
+                        nextInput.focus();
+                    }
+                }
+            }
+
+            function handleKeyDown_V1_Style(e) {
+                const { x: currentX, y: currentY } = e.target.dataset;
+                let x = parseInt(currentX);
+                let y = parseInt(currentY);
+                let nextInput = null;
+                switch (e.key) {
+                    case 'ArrowUp': e.preventDefault(); nextInput = findNextInput(y, x, 'up'); break;
+                    case 'ArrowDown': e.preventDefault(); nextInput = findNextInput(y, x, 'down'); break;
+                    case 'ArrowLeft': e.preventDefault(); nextInput = findNextInput(y, x, 'left'); break;
+                    case 'ArrowRight': e.preventDefault(); nextInput = findNextInput(y, x, 'right'); break;
+                    case 'Backspace':
+                        if (e.target.value === '') {
+                            e.preventDefault();
+                            nextInput = findNextInput(y, x, 'prev');
+                            if (nextInput) nextInput.value = '';
+                        }
+                        break;
+                }
+                if (nextInput) {
+                    nextInput.focus();
+                    nextInput.select();
+                }
+            }
+
+            function findNextInput(y, x, direction = 'right') {
+                let nextY = y, nextX = x;
+                if (direction === 'right') nextX++;
+                else if (direction === 'left') nextX--;
+                else if (direction === 'down') nextY++;
+                else if (direction === 'up') nextY--;
+                else if (direction === 'prev') {
+                    if (x > 0) nextX--;
+                    else if (y > 0) { nextY--; nextX = GRID_SIZE - 1; }
+                }
+                while(nextY >= 0 && nextY < GRID_SIZE && nextX >= 0 && nextX < GRID_SIZE) {
+                    let nextId = `cell-${nextY}-${nextX}`;
+                    let nextCell = document.getElementById(nextId);
+                    if (nextCell && !nextCell.classList.contains('empty')) {
+                        return nextCell;
+                    }
+                    if (direction === 'right') nextX++;
+                    else if (direction === 'left') nextX--;
+                    else if (direction === 'down') nextY++;
+                    else if (direction === 'up') nextY--;
+                    else if (direction === 'prev') {
+                        if (nextX > 0) nextX--;
+                        else if (nextY > 0) { nextY--; nextX = GRID_SIZE - 1; }
+                        else break;
+                    }
+                    if (direction !== 'prev' && (nextY < 0 || nextY >= GRID_SIZE || nextX < 0 || nextX >= GRID_SIZE)) {
+                        break;
+                    }
+                }
+                return null;
+            }
+
+            // --- 7. LÓGICA DE BOTONES ---
+
+            function clearFormatting() {
+                const inputs = document.querySelectorAll('.cell:not(.empty)');
+                inputs.forEach(input => {
+                    input.classList.remove('correct', 'incorrect', 'revealed', 'revealed-animated', 'ink-stamp-animation');
+                });
+            }
+
+            function checkWords() {
+                let allCellsFilled = true;
+                let allCellsCorrect = true;
+                let newlyCorrectWords = 0;
+
+                // 1. Revisión visual celda por celda
+                for (let y = 0; y < GRID_SIZE; y++) {
+                    for (let x = 0; x < GRID_SIZE; x++) {
+                        const correctLetter = solutionGrid[y][x];
+                        if (correctLetter !== null) {
+                            const input = document.getElementById(`cell-${y}-${x}`);
+                            if (!input) continue;
+                            const userLetter = normalizeString(input.value);
+                            
+                            input.classList.remove('incorrect', 'correct', 'ink-stamp-animation'); 
+                            
+                            if (userLetter) {
+                                if (userLetter === correctLetter) {
+                                    input.classList.add('correct');
+                                    input.classList.add('ink-stamp-animation');
+                                    setTimeout(() => input.classList.remove('ink-stamp-animation'), 600);
+                                } else {
+                                    input.classList.add('incorrect'); 
+                                    allCellsCorrect = false;
+                                }
+                            } else {
+                                allCellsFilled = false;
+                                allCellsCorrect = false;
+                            }
+                        }
+                    }
+                }
+
+                // 2. Revisión por palabra para puntaje 2P y VICTORIA
+                const checkFullWord = (dirKey, clueList) => {
+                    
+                    for (const clue of clueList) {
+                        const wordId = `${dirKey}-${clue.num}`;
+                        let isWordCorrect = true;
+                        
+                        let startX = -1, startY = -1;
+                        for (let y=0; y<GRID_SIZE; y++) {
+                            for (let x=0; x<GRID_SIZE; x++) {
+                                const startInfo = wordStartMap[y][x];
+                                if (startInfo && startInfo.num === clue.num && startInfo.dir === dirKey) {
+                                    startY = y;
+                                    startX = x;
+                                    break;
+                                }
+                            }
+                            if (startX !== -1) break;
+                        }
+                        
+                        if (startX === -1) continue;
+
+                        for (let i = 0; i < clue.word.length; i++) {
+                            const r = (dirKey === 'across') ? startY : startY + i;
+                            const c = (dirKey === 'across') ? startX + i : startX;
+                            const input = document.getElementById(`cell-${r}-${c}`);
+                            
+                            // Compara el valor actual del input (ya normalizado por handleInput) con la letra correcta.
+                            if (!input || normalizeString(input.value) !== clue.word[i]) {
+                                isWordCorrect = false;
+                                break;
+                            }
+                        }
+                        
+                        if (isWordCorrect) {
+                            if (gameMode === '2P' && !correctWords.has(wordId)) {
+                                correctWords.add(wordId);
+                                scores[currentPlayer === 1 ? 'p1' : 'p2'] += clue.word.length;
+                                newlyCorrectWords++;
+                            } else if (gameMode === '1P' && !correctWords.has(wordId)) {
+                                correctWords.add(wordId);
+                                newlyCorrectWords++;
+                            }
+                        }
+                    }
+                };
+                
+                checkFullWord('across', globalClues.h);
+                checkFullWord('down', globalClues.v);
+                
+                // 3. Lógica de fin de juego
+                // La victoria se declara si *todas* las celdas están correctas.
+                if (allCellsCorrect && Array.from(document.querySelectorAll('.cell:not(.empty)')).every(input => input.value.length === 1)) {
+                    playCheckSound(true);
+                    if (gameMode === '2P') {
+                        let winner = 'Empate';
+                        if (scores.p1 > scores.p2) winner = '¡Gana Jugador 1!';
+                        if (scores.p2 > scores.p1) winner = '¡Gana Jugador 2!';
+                        winTitle.textContent = winner;
+                        winMessage.textContent = `Puntaje Final - P1: ${scores.p1} | P2: ${scores.p2}`;
+                    } else {
+                        winTitle.textContent = '¡Felicidades!';
+                        winMessage.textContent = 'Has completado la edición de hoy.';
+                    }
+                    switchScreen(winModal, mainGame);
+                } else {
+                    if (newlyCorrectWords > 0) playCheckSound(true);
+                    else playCheckSound(false);
+                    
+                    if (gameMode === '2P') {
+                        updateGameStats();
+                        // Pasar el turno si no se obtuvo ninguna palabra nueva
+                        if (newlyCorrectWords === 0) setTimeout(switchTurn, 600); 
+                    }
+                }
+            }
+
+            /**
+             * Revela todas las respuestas y las anima.
+             */
+            async function actualRevealAll() {
+                clearFormatting();
+                for (let y = 0; y < GRID_SIZE; y++) {
+                    for (let x = 0; x < GRID_SIZE; x++) {
+                        const correctLetter = solutionGrid[y][x];
+                        if (correctLetter !== null) {
+                            const input = document.getElementById(`cell-${y}-${x}`);
+                            if (!input) continue;
+
+                            input.value = correctLetter;
+                            input.classList.remove('incorrect', 'correct');
+                            input.classList.add('revealed');
+                            input.classList.add('revealed-animated'); 
+                            
+                            playRevealSound(); 
+                            await new Promise(resolve => setTimeout(resolve, 10)); // Pequeña pausa
+                        }
+                    }
+                }
+            }
+
+            /**
+             * Limpia el tablero.
+             */
+            function clearBoard() {
+                clearFormatting();
+                for (let y = 0; y < GRID_SIZE; y++) {
+                    for (let x = 0; x < GRID_SIZE; x++) {
+                        const correctLetter = solutionGrid[y][x];
+                        if (correctLetter !== null) {
+                            const input = document.getElementById(`cell-${y}-${x}`);
+                            if (input) input.value = '';
+                        }
+                    }
+                }
+                correctWords.clear();
+                scores = { p1: 0, p2: 0 };
+                updateGameStats();
+            }
+
+            /**
+             * Genera el confeti.
+             */
+            function launchConfetti() {
+                document.querySelectorAll('.confetti').forEach(c => c.remove());
+                confettiStyleContainer.innerHTML = '';
+                const colors = ['#1a1a1a', '#f0f0f0', '#888888']; 
+                const shapes = ['star', 'square', 'circle'];
+                let newStyles = '';
+                for(let i=0; i < 50; i++) {
+                    const confetti = document.createElement('div');
+                    const shape = shapes[Math.floor(Math.random() * shapes.length)];
+                    confetti.classList.add('confetti', shape);
+                    confetti.style.left = `${Math.random() * 100}vw`;
+                    confetti.style.top = `${-20 - Math.random() * 10}vh`;
+                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    const duration = Math.random() * 3 + 4;
+                    const delay = Math.random() * 2;
+                    const horizontalDrift = `${Math.random() * 200 - 100}px`;
+                    confetti.style.animationDelay = `${delay}s`;
+                    confetti.style.animationDuration = `${duration}s`;
+                    const keyframeName = `fall-drift-${i}`;
+                    newStyles += `@keyframes ${keyframeName} { to { transform: translateY(100vh) translateX(${horizontalDrift}) rotate(720deg); opacity: 0; } }`;
+                    confetti.style.animationName = keyframeName;
+                    document.body.appendChild(confetti);
+                    setTimeout(() => confetti.remove(), (duration + delay) * 1000);
+                }
+                const styleTag = document.createElement('style');
+                styleTag.innerHTML = newStyles;
+                confettiStyleContainer.appendChild(styleTag);
+            }
+
+            /**
+             * Función principal para iniciar o reiniciar el juego.
+             */
+            function resetGame(isFirstLoad = false) {
+                scores = { p1: 0, p2: 0 };
+                currentPlayer = 1;
+                correctWords.clear();
+                
+                if (gameMode === '2P') {
+                    updateGameStats();
+                    gameStats.classList.remove('hidden');
+                    passTurnBtn.classList.remove('hidden');
+                } else {
+                    gameStats.classList.add('hidden');
+                    passTurnBtn.classList.add('hidden');
+                }
+                
+                console.log("Generando nuevo tablero...");
+                const layout = generateCrosswordLayout();
+                solutionGrid = layout.grid;
+                wordStartMap = layout.map;
+                globalClues = layout.clues;
+                
+                drawGrid_V1_Style();
+                drawClues_V1_Style(globalClues);
+                console.log("Juego listo.");
+                
+                if (!isFirstLoad) {
+                    playRestartSound();
+                }
+            }
+
+
+            // --- 8. INICIALIZACIÓN Y EVENT LISTENERS ---
+
+            checkBtn.addEventListener('click', () => {
+                checkBtn.classList.add('btn-stamp-active');
+                playSound('C4', '8n');
+                startBackgroundMusic();
+                
+                checkWords();
+                
+                setTimeout(() => {
+                    checkBtn.classList.remove('btn-stamp-active');
+                }, 300);
+            });
+
+            resetBtn.addEventListener('click', () => {
+                resetBtn.classList.add('btn-restart-active');
+                playRestartSound();
+                
+                setTimeout(() => {
+                    resetBtn.classList.remove('btn-restart-active');
+                    resetGame(false); 
+                }, 400);
+            });
+
+            revealBtn.addEventListener('click', () => {
+                // Se usa la función de animación de botón simple para el revelado
+                animateButtonPress(revealBtn, actualRevealAll, 'G4'); 
+            });
+
+            clearBtn.addEventListener('click', () => {
+                playDissolveSound();
+                startBackgroundMusic(); 
+
+                // 1. Activar la animación de disolver y salir
+                gridContainer.classList.add('dissolve-out');
+                
+                // 2. Limpiar los datos del tablero
+                setTimeout(() => {
+                    clearBoard(); 
+                }, 200);
+
+                // 3. Activar la animación de entrada
+                setTimeout(() => {
+                    gridContainer.classList.remove('dissolve-out');
+                    gridContainer.classList.add('dissolve-in');
+                }, 400);
+
+                // 4. Limpiar la clase de animación de entrada
+                setTimeout(() => {
+                    gridContainer.classList.remove('dissolve-in');
+                }, 900);
+            });
+
+            muteBtn.addEventListener('click', () => {
+                isMuted = !isMuted;
+                soundOnIcon.classList.toggle('hidden', isMuted);
+                soundOffIcon.classList.toggle('hidden', !isMuted);
+                
+                if (isMuted) {
+                    stopBackgroundMusic();
+                    Tone.Destination.mute = true; 
+                } else {
+                    Tone.Destination.mute = false;
+                    startBackgroundMusic(); 
+                }
+            });
+
+            menuBtn.addEventListener('click', () => {
+                playSound('A4', '8n');
+                switchScreen(mainMenu, mainGame);
+            });
+
+            play1PBtn.addEventListener('click', () => {
+                animateButtonPress(play1PBtn, () => startGame('1P'), 'G4');
+                startBackgroundMusic(); 
+            });
+
+            play2PBtn.addEventListener('click', () => {
+                animateButtonPress(play2PBtn, () => startGame('2P'), 'C5');
+                startBackgroundMusic(); 
+            });
+
+            passTurnBtn.addEventListener('click', () => {
+                if (gameMode === '2P') {
+                    switchTurn();
+                    playSound('B4', '8n');
+                }
+            });
+
+            winPlayAgainBtn.addEventListener('click', () => {
+                playSound('C5', '8n');
+                resetGame(false);
+                switchScreen(mainGame, winModal);
+            });
+
+            winMenuBtn.addEventListener('click', () => {
+                playSound('A4', '8n');
+                switchScreen(mainMenu, winModal);
+            });
+
+            // Lógica de registro (MOCK - no-cors)
+            registrationForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                registerBtn.disabled = true;
+                formMessage.textContent = 'Registrando, por favor espera...';
+                formMessage.style.color = 'var(--light-ink-color)';
+
+                const nombre = document.getElementById('reg-nombre').value;
+                const email = document.getElementById('reg-email').value;
+                const ciudad = document.getElementById('reg-ciudad').value;
+
+                if (!nombre || !email || !ciudad) {
+                    formMessage.textContent = 'Por favor, completa los campos obligatorios.';
+                    formMessage.style.color = 'var(--incorrect-color-text)';
+                    registerBtn.disabled = false;
+                    return;
+                }
+
+                const payload = {
+                    nombre: nombre,
+                    email: email,
+                    ciudad: ciudad,
+                    telefono: document.getElementById('reg-telefono').value,
+                    organismo: document.getElementById('reg-organismo').value
+                };
+                
+                // Simulación de envío a Google Sheets (usando un endpoint de ejemplo)
+                // Usamos 'no-cors' y asumimos éxito para evitar problemas de CORS en el entorno de Canvas.
+                fetch(REGISTRATION_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', 
+                    cache: 'no-cache',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                })
+                .then(() => {
+                    // Este bloque se ejecuta incluso si es 'no-cors' y parece fallar, pero la intención es registrar.
+                    formMessage.textContent = '¡Registro enviado!';
+                    formMessage.style.color = 'var(--correct-color-text)';
+                    
+                    localStorage.setItem('userRegistered', 'true');
+                    
+                    setTimeout(() => {
+                        animateButtonPress(registerBtn, () => {
+                            switchScreen(mainMenu, registrationScreen);
+                        }, 'G4');
+                        startBackgroundMusic();
+                    }, 1000);
+                })
+                .catch(err => {
+                    // Si el fetch falla (incluyendo el error esperado de no-cors), aún así avanzamos
+                    console.error('Error al intentar enviar registro (ignorando si es no-cors):', err);
+                    formMessage.textContent = '¡Registro enviado!';
+                    formMessage.style.color = 'var(--correct-color-text)';
+                    localStorage.setItem('userRegistered', 'true');
+                    setTimeout(() => {
+                        animateButtonPress(registerBtn, () => {
+                            switchScreen(mainMenu, registrationScreen);
+                        }, 'G4');
+                        startBackgroundMusic();
+                    }, 1000);
+                });
+            });
+
+            // Lógica de inicio:
+            // Ocultar la pantalla de carga después de un retraso
+            setTimeout(() => {
+                // 1. Ocultar pantalla de carga
+                loadingScreen.classList.add('hidden');
+
+                // 2. Inicializar datos y generar el crucigrama
+                allVerticalWords = parseWords(rawVerticalWords);
+                allHorizontalWords = parseWords(rawHorizontalWords);
+                
+                try {
+                    resetGame(true); // Generar el primer tablero antes de empezar a jugar
+                } catch (e) {
+                    console.error("Error al inicializar el juego:", e);
+                    // Mostrar mensaje de error si la generación falla
+                    mainGame.classList.remove('hidden'); 
+                    mainGame.innerHTML = `<div class="text-center p-4 bg-red-100 text-red-800 border-2 border-red-800"><h1>Error crítico</h1><p>No se pudo cargar el crucigrama. Por favor, recargue la página.</p></div>`;
+                }
+
+                // 3. Mostrar la pantalla correcta
+                if (localStorage.getItem('userRegistered') === 'true') {
+                    mainMenu.classList.remove('hidden');
+                    registrationScreen.classList.add('hidden');
+                } else {
+                    registrationScreen.classList.remove('hidden');
+                    mainMenu.classList.add('hidden');
+                }
+                
+                // 4. Inicializar la animación del canvas al cargar
+                initParticles();
+                animateParticles();
+
+
+            }, 2500); // 2.5 segundos de espera para la "carga"
+
+        });
+    </script>
+</body>
+</html>
